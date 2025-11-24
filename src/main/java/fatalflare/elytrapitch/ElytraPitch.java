@@ -6,7 +6,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.block.BlockState;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
@@ -21,6 +21,9 @@ import net.minecraft.item.Items;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.Direction;
+import net.minecraft.world.World;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -29,6 +32,7 @@ public class ElytraPitch implements ModInitializer {
 	public static final String MOD_ID = "elytrapitch";
 	public static final String MOD_NAME = "Elytra Pitch";
 	public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
+	public static final KeyBinding.Category KEY_CATEGORY = KeyBinding.Category.create(Identifier.of(MOD_ID));
 
 	private boolean togglePitch = true;
 	private boolean pitchLocked = false;
@@ -51,11 +55,11 @@ public class ElytraPitch implements ModInitializer {
 	}
 
 	private void registerKeyBindings() {
-		keyBinding1 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Toggle Flight HUD", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, MOD_NAME));
-		keyBinding2 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Toggle Pitch Lock", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, MOD_NAME));
-		keyBinding3 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Snap to Ascend", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, MOD_NAME));
-		keyBinding4 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Snap to Descend", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, MOD_NAME));
-		keyBinding5 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Snap to Glide", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, MOD_NAME));
+		keyBinding1 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Toggle Flight HUD", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_H, KEY_CATEGORY));
+		keyBinding2 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Toggle Pitch Lock", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, KEY_CATEGORY));
+		keyBinding3 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Snap to Ascend", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, KEY_CATEGORY));
+		keyBinding4 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Snap to Descend", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, KEY_CATEGORY));
+		keyBinding5 = KeyBindingHelper.registerKeyBinding(new KeyBinding("Snap to Glide", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, KEY_CATEGORY));
 	}
 
 	private void registerTickEvents() {
@@ -159,8 +163,37 @@ public class ElytraPitch implements ModInitializer {
 			}
 			displayString += delimiterString + yaw + "°";
 		} if (showAltitude) {
-			int altitude = (int) player.getY() - player.getWorld().getSeaLevel();
-			displayString += delimiterString + altitude + "m";
+
+			World world = player.getEntityWorld();
+            int playerCurY = (int) player.getY();
+			int altitude;
+			String sAltitude;
+
+			if (world.getBottomY() <= playerCurY && playerCurY < world.getHeight() * 10) {
+				BlockPos.Mutable mutable = player.getBlockPos().mutableCopy();
+				BlockState blockState = world.getBlockState(mutable);
+
+				while (!blockState.isSolidBlock(world, mutable) && mutable.getY() > world.getBottomY()) {
+					mutable.move(Direction.DOWN);
+					blockState = (world).getBlockState(mutable);
+				};
+				if (mutable.getY() <= world.getBottomY() && blockState.isAir()) {
+					sAltitude = "∞";
+				}
+				else {
+					altitude = playerCurY - mutable.getY();
+					sAltitude = String.valueOf(altitude);
+				}
+			}
+			else if (playerCurY < world.getBottomY()) {
+				sAltitude = "void!";
+			}
+			else {
+				altitude = playerCurY - player.getEntityWorld().getSeaLevel();
+				sAltitude = String.valueOf(altitude);
+			}
+			displayString += delimiterString + sAltitude + "m";
+
 		} if (showVelocity) {
 			int velocity = (int) (player.getVelocity().length() * 20);
 			displayString += delimiterString + velocity + "㎧";
